@@ -1,0 +1,71 @@
+name: Render Ulang
+on:
+  workflow_dispatch:
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      matrix:
+        part: [6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Ekstrak zip
+        run: unzip -o "$(ls *.zip | head -n 1)" -d project
+      - name: Render bagian
+        run: |
+          cd "$(dirname "$(find project -name package.json -not -path '*/node_modules/*' | head -n 1)")"
+          npm install
+          TOTAL=3301
+          PARTS=40
+          SIZE=$(( (TOTAL + PARTS - 1) / PARTS ))
+          START=$(( ${{ matrix.part }} * SIZE ))
+          END=$(( START + SIZE - 1 ))
+          if [ $END -ge $TOTAL ]; then END=$(( TOTAL - 1 )); fi
+          npm run render -- --frames=$START-$END --timeout=1200000 --gl=swangle --concurrency=1
+          mv out/video.mp4 "$GITHUB_WORKSPACE/part-$(printf '%02d' ${{ matrix.part }}).mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: part-${{ matrix.part }}
+          path: part-*.mp4
+  gabung:
+    needs: render
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Cari nomor run Render Video terakhir
+        id: cari
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ID=$(gh run list -R ${{ github.repository }} --workflow render.yml --limit 1 --json databaseId -q '.[0].databaseId')
+          echo "Run yang dipakai: $ID"
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+      - name: Ambil bagian dari run #4
+        uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: parts
+          run-id: ${{ steps.cari.outputs.id }}
+          github-token: ${{ github.token }}
+      - name: Ambil bagian 6 yang baru
+        uses: actions/download-artifact@v4
+        with:
+          pattern: part-*
+          merge-multiple: true
+          path: parts
+      - name: Gabung jadi satu video
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          cd parts
+          ls part-*.mp4 | sort | sed "s/^/file '/;s/$/'/" > list.txt
+          ffmpeg -f concat -safe 0 -i list.txt -c copy ../video.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: video.mp4
