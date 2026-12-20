@@ -18,7 +18,7 @@ jobs:
         run: |
           cd "$(dirname "$(find project -name package.json -not -path '*/node_modules/*' | head -n 1)")"
           npm install
-          npm run render
+          npm run render -- --timeout=300000 --gl=swangle --concurrency=1
       - uses: actions/upload-artifact@v4
         with:
           name: video
