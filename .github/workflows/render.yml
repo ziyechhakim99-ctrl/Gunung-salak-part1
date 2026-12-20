@@ -6,7 +6,7 @@ on:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,7 +18,7 @@ jobs:
         run: |
           cd "$(dirname "$(find project -name package.json -not -path '*/node_modules/*' | head -n 1)")"
           npm install
-          npm run render -- --timeout=300000 --gl=swangle --concurrency=1
+          npm run render -- --timeout=300000 --gl=swangle --concurrency=2
       - uses: actions/upload-artifact@v4
         with:
           name: video
