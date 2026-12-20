@@ -1,0 +1,25 @@
+name: Render Video
+on:
+  workflow_dispatch:
+  push:
+    paths: ['*.zip']
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Ekstrak zip
+        run: unzip -o "$(ls *.zip | head -n 1)" -d project
+      - name: Install dan render
+        run: |
+          cd "$(dirname "$(find project -name package.json -not -path '*/node_modules/*' | head -n 1)")"
+          npm install
+          npm run render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video
+          path: project/**/out/
